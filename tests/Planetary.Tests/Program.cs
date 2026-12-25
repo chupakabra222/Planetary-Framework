@@ -59,8 +59,10 @@ Check(refinedTime.Snapshot().Values.Zip(waveState.Values, (a,b) => Math.Abs(a-b)
 
 Check(PhysicalClock.FromGameTicks(60000) == 86400, "Explicit game-day physical-time mapping");
 var diagnostic = new LayerExperiment(new LayerSettings());
+Check((await DiagnosticSuite.RunAsync(diagnostic.Checkpoint())).Contains("RESULT: PASS; failures=0"), "One-command suite on fresh checkpoint");
 Check(CheckpointDiagnostics.ValidateRoundtrip(diagnostic.Checkpoint()).StartsWith("PASS"), "Fresh diagnostic checkpoint roundtrip");
 diagnostic.Advance(3600);
+Check((await DiagnosticSuite.RunAsync(diagnostic.Checkpoint())).Contains("RESULT: PASS; failures=0"), "One-command suite on advanced checkpoint");
 Check(CheckpointDiagnostics.ValidateRoundtrip(diagnostic.Checkpoint()).StartsWith("PASS"), "Diagnostic hour checkpoint roundtrip");
 var diagnosticReload = new LayerExperiment(System.Text.Json.JsonSerializer.Deserialize<LayerCheckpoint>(
     System.Text.Json.JsonSerializer.Serialize(diagnostic.Checkpoint()))!);

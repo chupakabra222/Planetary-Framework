@@ -15,12 +15,26 @@ public sealed class PlanetaryWorldComponent(World world) : WorldComponent(world)
     private double submittedSeconds;
     private bool failed;
     private bool diagnosticPaused;
+    private Task<string>? diagnosticRun;
+    private string diagnosticContext = "";
+    public void RunAllDiagnostics()
+    {
+        if (diagnosticRun != null) { Log.Message("Planetary: diagnostic suite already running."); return; }
+        if (worker == null) { Log.Error("Planetary: diagnostic suite unavailable: worker inactive."); return; }
+        var saved = worker.Checkpoint();
+        diagnosticContext = "PLANETARY DIAGNOSTIC 0.3.2 — ONE COMMAND REPORT\n" +
+            $"Game: {(global::RimWorld.VersionControl.CurrentVersionStringWithRev)}\n" +
+            "Active mods: " + string.Join(", ", ModsConfig.ActiveModsInLoadOrder.Select(m => m.PackageId)) + "\n" +
+            "LIVE STATE BEFORE:\n" + DiagnosticReport() + "\nCOPIED-STATE TESTS:\n";
+        diagnosticRun = Task.Run(() => DiagnosticSuite.RunAsync(saved));
+        Log.Message("Planetary: full diagnostic suite started on copied state. Report will be copied to clipboard when complete; keep this world open.");
+    }
     public double LagSeconds => Math.Max(0, targetSeconds - (worker?.Snapshot().Seconds ?? 0));
     public string DiagnosticReport()
     {
         var s = worker?.Snapshot();
         return s == null ? "Planetary: worker inactive. Check diagnostic Def and initialization errors." :
-            $"Planetary Diagnostic 0.3.1\nPhysical seconds: {s.Seconds:F2}\nTarget seconds: {targetSeconds:F2}\n" +
+            $"Planetary Diagnostic 0.3.2\nPhysical seconds: {s.Seconds:F2}\nTarget seconds: {targetSeconds:F2}\n" +
             $"Lag: {Math.Max(0, targetSeconds - s.Seconds):F2} s\nPending: {worker!.PendingCommands}\n" +
             $"Paused: {diagnosticPaused}\nMass error: {s.RelativeMassError:E4}\nEnergy drift: {s.RelativeEnergyError:E4}\n" +
             $"Height range: {s.Minimum:F6} .. {s.Maximum:F6} m\nMax speed: {s.MaximumSpeed:F6} m/s\n" +
@@ -67,6 +81,19 @@ public sealed class PlanetaryWorldComponent(World world) : WorldComponent(world)
     }
     public override void WorldComponentUpdate()
     {
+        if (diagnosticRun?.IsCompleted == true)
+        {
+            string report = diagnosticContext + (diagnosticRun.IsCompletedSuccessfully ? diagnosticRun.Result :
+                $"FAIL: diagnostic task {diagnosticRun.Exception}") + "\nLIVE STATE AFTER:\n" + DiagnosticReport();
+            diagnosticRun = null;
+            Log.Message(report);
+            try
+            {
+                UnityEngine.GUIUtility.systemCopyBuffer = report;
+                Log.Message("Planetary: full report copied to clipboard. Paste into chat with Ctrl+V.");
+            }
+            catch (Exception error) { Log.Warning($"Planetary: clipboard unavailable; copy report from log. {error.Message}"); }
+        }
         // Process manually requested time while the game is paused too.
         if (worker == null || failed || worker.Failure != null) return;
         double unsubmitted = targetSeconds - submittedSeconds;

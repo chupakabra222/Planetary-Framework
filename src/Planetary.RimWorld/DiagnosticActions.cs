@@ -7,6 +7,13 @@ public static class DiagnosticActions
 {
     private static PlanetaryWorldComponent? Component => Find.World?.GetComponent<PlanetaryWorldComponent>();
 
+    [DebugAction("Planetary", "PF: Run ALL tests and copy report", allowedGameStates = AllowedGameStates.Playing)]
+    private static void RunAll()
+    {
+        if (Component == null) Log.Error("Planetary: no world.");
+        else Component.RunAllDiagnostics();
+    }
+
     [DebugAction("Planetary", "PF: Log simulation state", allowedGameStates = AllowedGameStates.Playing)]
     private static void LogState() => Log.Message(Component?.DiagnosticReport() ?? "Planetary: no world.");
 
