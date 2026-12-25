@@ -56,3 +56,49 @@ var refinedTime = new LayerExperiment(new LayerSettings(RotationHours: 0));
 for(int i = 0; i < 2160; i++) refinedTime.Advance(10);
 Check(refinedTime.Snapshot().Values.Zip(waveState.Values, (a,b) => Math.Abs(a-b)).Max() < .01,
     "Wave solution agrees with refined time step");
+
+Check(PhysicalClock.FromGameTicks(60000) == 86400, "Explicit game-day physical-time mapping");
+var saved = rotating.Checkpoint();
+string checkpointJson = System.Text.Json.JsonSerializer.Serialize(saved);
+var loaded = new LayerExperiment(System.Text.Json.JsonSerializer.Deserialize<LayerCheckpoint>(checkpointJson)!);
+rotating.Advance(900); loaded.Advance(900);
+Check(rotating.Snapshot().Values.SequenceEqual(loaded.Snapshot().Values), "Checkpoint resumes identical numerical trajectory");
+saved.State[0] = double.NaN;
+bool badCheckpoint = false;
+try { _ = new LayerExperiment(saved); } catch (ArgumentException) { badCheckpoint = true; }
+Check(badCheckpoint, "Non-finite checkpoint rejected");
+
+var process = Planetary.Simulation.Processes.MaterialProcess.Parse(
+    "<MaterialProcess id=\"release\" input=\"stored\" output=\"air\" inputKgPerSecond=\"0.1\" outputKgPerSecond=\"0.1\" />");
+var reservoirs = new Dictionary<string, double> { ["stored"] = 2, ["air"] = 3 };
+Check(process.Execute(reservoirs, 100) == 2 && reservoirs["stored"] == 0 && reservoirs["air"] == 5,
+    "XML transfer conserves mass and stops at exhausted input");
+bool invalidProcess = false;
+try { Planetary.Simulation.Processes.MaterialProcess.Parse(
+    "<MaterialProcess id=\"bad\" input=\"stored\" output=\"air\" inputKgPerSecond=\"1\" outputKgPerSecond=\"2\" />"); }
+catch (FormatException) { invalidProcess = true; }
+Check(invalidProcess, "XML executor rejects mass creation");
+
+await using (var worker = new SimulationWorker(new LayerExperiment(new LayerSettings()), 1))
+{
+    Check(worker.TryAdvance(900, out var completion), "Worker accepts bounded command");
+    var result = await completion!;
+    Check(result.Seconds == 900 && worker.Failure == null, "Worker publishes calculated state");
+    result.Values[0] = -999;
+    Check(worker.Snapshot().Values[0] != -999, "Worker snapshot isolated from caller");
+    var reference = new LayerExperiment(new LayerSettings()); reference.Advance(900);
+    Check(worker.Snapshot().Values.SequenceEqual(reference.Snapshot().Values), "Worker matches synchronous solver");
+}
+
+var waterColumn = new Planetary.Atmosphere.SurfaceWaterColumn(288, 100, 2, 4e6);
+double waterBefore = waterColumn.TotalWater, energyBefore = waterColumn.TotalEnergy;
+waterColumn.ExchangeWater(3, 1);
+Check(waterColumn.TotalWater == waterBefore && Math.Abs(waterColumn.TotalEnergy - energyBefore) < 1e-6,
+    "Water exchange conserves mass and latent plus sensible energy");
+waterColumn.Radiate(3600, 340, 1, .3);
+Check(Math.Abs(waterColumn.TotalEnergy - energyBefore - waterColumn.NetExternalEnergy) < 1e-5,
+    "Radiation energy ledger matches external flux");
+double equilibrium = Math.Pow(238 / Planetary.Atmosphere.SurfaceWaterColumn.StefanBoltzmann, .25);
+var equilibriumColumn = new Planetary.Atmosphere.SurfaceWaterColumn(equilibrium, 1, 0, 4e6);
+equilibriumColumn.Radiate(86400, 340, 1, .3);
+Check(Math.Abs(equilibriumColumn.TemperatureKelvin - equilibrium) < 1e-10, "Radiative equilibrium remains stationary");

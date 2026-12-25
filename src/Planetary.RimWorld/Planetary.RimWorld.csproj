@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RimWorldReferenceDirectory Condition="'$(RimWorldReferenceDirectory)' == ''">$(MSBuildThisFileDirectory)../..</RimWorldReferenceDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Planetary.Simulation/Planetary.Simulation.csproj" />
+    <Reference Include="Assembly-CSharp"><HintPath>$(RimWorldReferenceDirectory)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Waylith.UnityCompat"><HintPath>$(RimWorldReferenceDirectory)/Waylith.UnityCompat.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

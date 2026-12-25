@@ -1,0 +1,1 @@
+<MaterialProcess id="ReleaseStoredGas" input="StoredGas" output="AtmosphericGas" inputKgPerSecond="0.01" outputKgPerSecond="0.01" />

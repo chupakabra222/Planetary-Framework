@@ -20,6 +20,24 @@ public sealed class LayerExperiment
         solver = new LinearRotatingLayer(new SphericalGrid(new SimulationSettings(64, 32)), settings);
         initialVolume = Volume(); initialEnergy = solver.Energy();
     }
+    public LayerExperiment(LayerCheckpoint checkpoint)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoint);
+        if (checkpoint.Version != 1 || !double.IsFinite(checkpoint.Seconds) || checkpoint.Seconds < 0 ||
+            !double.IsFinite(checkpoint.InitialVolume) || checkpoint.InitialVolume <= 0 ||
+            !double.IsFinite(checkpoint.InitialEnergy) || checkpoint.InitialEnergy < 0)
+            throw new ArgumentException("Unsupported or invalid checkpoint.");
+        solver = new LinearRotatingLayer(new SphericalGrid(new SimulationSettings(64, 32)), checkpoint.Parameters);
+        if (checkpoint.State == null || checkpoint.State.Length != solver.State.Length || checkpoint.State.Any(v => !double.IsFinite(v)))
+            throw new ArgumentException("Invalid checkpoint field.");
+        Array.Copy(checkpoint.State, solver.State, solver.State.Length);
+        int n = solver.Grid.Count, width = solver.Grid.Settings.LongitudeCells;
+        if (solver.State.Skip(2 * n).Take(width).Any(v => v != 0) || solver.State.TakeLast(width).Any(v => v != 0))
+            throw new ArgumentException("Checkpoint violates polar boundary condition.");
+        seconds = checkpoint.Seconds; initialVolume = checkpoint.InitialVolume; initialEnergy = checkpoint.InitialEnergy;
+    }
+    public LayerCheckpoint Checkpoint() => new(1, solver.Settings, seconds,
+        (double[])solver.State.Clone(), initialVolume, initialEnergy);
     private double Volume() => (solver.State.Take(solver.Grid.Count).Sum() +
         solver.Grid.Count * solver.Settings.DepthMeters) * solver.Grid.CellAreaSquareMeters;
     public void Advance(double dt)

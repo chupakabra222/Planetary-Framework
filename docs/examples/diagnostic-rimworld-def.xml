@@ -1,0 +1,11 @@
+<Defs>
+  <!-- Experimental opt-in only. Not a finished terraforming addon. -->
+  <Planetary.RimWorld.PlanetarySimulationDef>
+    <defName>Planetary_DiagnosticLayer</defName>
+    <enableDiagnosticLayer>true</enableDiagnosticLayer>
+    <depthMeters>1000</depthMeters>
+    <gravity>9.81</gravity>
+    <rotationHours>24</rotationHours>
+    <perturbationMeters>20</perturbationMeters>
+  </Planetary.RimWorld.PlanetarySimulationDef>
+</Defs>
