@@ -2,24 +2,32 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Planetary Lab — перенос на сфере</title>
+<title>Planetary Lab — вращающийся слой</title>
 <link rel="stylesheet" href="style.css">
 <main>
   <section class="panel">
-    <p class="eyebrow">PLANETARY FRAMEWORK · LAB 0.1</p>
-    <h1>Перенос на сфере</h1>
-    <p>Первый численный эксперимент. Пассивная примесь движется в заданном зональном потоке. Это <strong>не модель погоды</strong>: давление, циклоны и теплообмен ещё не реализованы.</p>
+    <p class="eyebrow">PLANETARY FRAMEWORK · LAB 0.2</p>
+    <h1>Вращающийся слой</h1>
+    <p>Возмущение толщины само создаёт поток и волны. Вращение отклоняет движение. Линейная мелководная модель: <strong>ещё не атмосфера, циклоны или геология</strong>.</p>
     <div class="controls">
       <button id="play">Запустить</button><button id="step">Один шаг</button><button id="reset">Сброс</button>
     </div>
     <label>Шаг физического времени <select id="delta"><option value="300">5 минут</option><option value="900" selected>15 минут</option><option value="3600">1 час</option></select></label>
     <label><input type="checkbox" id="grid" checked> Показать сетку</label>
+    <label>Поле <select id="field"><option value="height">Отклонение толщины, м</option><option value="speed">Скорость, м/с</option></select></label>
+    <label><input type="checkbox" id="arrows" checked> Направление потока</label>
+    <label>Глубина слоя: <output id="depthValue">1000</output> м<input id="depth" type="range" min="100" max="5000" step="100" value="1000"></label>
+    <label>Гравитация: <output id="gravityValue">9.81</output> м/с²<input id="gravity" type="range" min="0.1" max="30" step="0.01" value="9.81"></label>
+    <label>Период вращения: <output id="rotationValue">24</output> ч<input id="rotation" type="range" min="4" max="240" step="4" value="24"></label>
+    <label><input id="noRotation" type="checkbox"> Без вращения</label>
+    <label>Начальное возмущение: <output id="amplitudeValue">20</output> м<input id="amplitude" type="range" min="0" max="50" step="1" value="20"></label>
+    <p class="note">Параметры применяются по «Сброс». Для линейного приближения возмущение должно быть намного меньше глубины слоя.</p>
     <dl id="stats"></dl>
-    <p class="note">Перетащи глобус, чтобы повернуть. Колесо — масштаб.<br>Период заданного потока: 24 физических часа. Ускорение показа не меняет уравнения.</p>
-    <p class="note">Схема первого порядка сохраняет массу, но размывает пятно. Это численная диффузия, не физическое испарение.</p>
+    <p class="note">Перетащи глобус, чтобы повернуть. Колесо — масштаб. Шаг автоматически делится на устойчивые подшаги. Цвет толщины: синий — отрицательное, золотой — положительное отклонение. Шкала фиксирована по начальному возмущению.</p>
+    <p class="note">Контроль энергии диагностический: схема на этой сетке не сохраняет её точно. Полюса и линейность ограничивают применимость. Исходный <a href="tracer.html">тест переноса</a> сохранён отдельно.</p>
     <p id="error" role="alert"></p>
   </section>
-  <section class="viewport"><canvas id="globe" aria-label="Вращаемый глобус с полем примеси"></canvas><div class="legend">Поверхностная нагрузка примеси, кг/м² <span></span> 0 → 1</div></section>
+  <section class="viewport"><canvas id="globe" aria-label="Вращаемый глобус с физическим полем"></canvas><div class="legend" id="legend">Отклонение толщины слоя</div></section>
 </main>
 <script src="app.js"></script>
 </html>

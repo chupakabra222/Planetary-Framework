@@ -35,3 +35,24 @@ static double Error(int width)
     return Math.Sqrt(values.Select((v, i) => Math.Pow(v - (1 + .5 * Math.Cos(g.Center(i).Longitude - Math.PI / 2)), 2)).Average());
 }
 Check(Error(128) < Error(64) && Error(64) < Error(32), "Smooth solution converges with grid refinement");
+
+var resting = new LayerExperiment(new LayerSettings(PerturbationMeters: 0));
+resting.Advance(3600);
+Check(resting.Snapshot().MaximumSpeed == 0 && resting.Snapshot().Maximum == 0, "Resting layer stays at rest");
+var waves = new LayerExperiment(new LayerSettings(RotationHours: 0));
+waves.Advance(21600);
+var waveState = waves.Snapshot();
+Check(Math.Abs(waveState.RelativeMassError) < 1e-12, "Layer volume conserved");
+Check(waveState.MaximumSpeed > 0 && waveState.Values.All(double.IsFinite), "Layer gradient generates finite flow");
+Console.WriteLine($"Nonrotating energy drift: {waveState.RelativeEnergyError:E3}");
+Check(Math.Abs(waveState.RelativeEnergyError) < 0.005, "Nonrotating wave energy drift below 0.5% over six hours");
+var rotating = new LayerExperiment(new LayerSettings());
+rotating.Advance(21600);
+var rotationState = rotating.Snapshot();
+Console.WriteLine($"Rotating energy drift: {rotationState.RelativeEnergyError:E3}");
+Check(Math.Abs(rotationState.RelativeMassError) < 1e-12 && rotationState.Values.All(double.IsFinite), "Rotating layer finite and volume-conservative");
+Check(rotationState.East.Zip(waveState.East, (a, b) => Math.Abs(a - b)).Max() > .01, "Rotation changes calculated flow");
+var refinedTime = new LayerExperiment(new LayerSettings(RotationHours: 0));
+for(int i = 0; i < 2160; i++) refinedTime.Advance(10);
+Check(refinedTime.Snapshot().Values.Zip(waveState.Values, (a,b) => Math.Abs(a-b)).Max() < .01,
+    "Wave solution agrees with refined time step");

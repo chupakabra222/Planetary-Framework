@@ -5,6 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 var gate = new object();
 var experiment = new TransportExperiment(new SimulationSettings());
+var layer = new LayerExperiment(new LayerSettings());
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/api/state", () => { lock (gate) return experiment.Snapshot(); });
@@ -25,6 +26,19 @@ app.MapPost("/api/reset", () =>
         experiment = new TransportExperiment(new SimulationSettings());
         return experiment.Snapshot();
     }
+});
+app.MapGet("/api/layer/state", () => { lock (gate) return layer.Snapshot(); });
+app.MapPost("/api/layer/step", (StepRequest request) =>
+{
+    if (!double.IsFinite(request.Seconds) || request.Seconds <= 0 || request.Seconds > 86400)
+        return Results.BadRequest("Invalid physical time step.");
+    lock (gate) { layer.Advance(request.Seconds); return Results.Ok(layer.Snapshot()); }
+});
+app.MapPost("/api/layer/reset", (LayerSettings settings) =>
+{
+    try { settings.Validate(); }
+    catch (ArgumentOutOfRangeException) { return Results.BadRequest("Invalid layer parameters."); }
+    lock (gate) { layer = new LayerExperiment(settings); return Results.Ok(layer.Snapshot()); }
 });
 app.Run();
 

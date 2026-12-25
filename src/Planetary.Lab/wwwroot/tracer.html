@@ -1,0 +1,7 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planetary Lab — эталон переноса</title><link rel="stylesheet" href="style.css">
+<main><section class="panel"><h1>Эталон переноса</h1><p>Пассивная примесь в заданном потоке. Не атмосфера. <a href="/">Динамический слой</a></p>
+<div class="controls"><button id="play">Запустить</button><button id="step">Один шаг</button><button id="reset">Сброс</button></div>
+<label>Шаг <select id="delta"><option value="900">15 минут</option><option value="3600">1 час</option></select></label>
+<label><input id="grid" type="checkbox" checked> Сетка</label><dl id="stats"></dl><p id="error" role="alert"></p></section>
+<section class="viewport"><canvas id="globe"></canvas><div id="legend" class="legend">Примесь, кг/м²: 0 → 1</div></section></main><script src="app.js"></script></html>
