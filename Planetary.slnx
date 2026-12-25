@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="src/Planetary.Core/Planetary.Core.csproj" />
+  <Project Path="src/Planetary.Numerics/Planetary.Numerics.csproj" />
+  <Project Path="src/Planetary.Atmosphere/Planetary.Atmosphere.csproj" />
+  <Project Path="src/Planetary.Simulation/Planetary.Simulation.csproj" />
+  <Project Path="src/Planetary.Lab/Planetary.Lab.csproj" />
+  <Project Path="tests/Planetary.Tests/Planetary.Tests.csproj" />
+</Solution>

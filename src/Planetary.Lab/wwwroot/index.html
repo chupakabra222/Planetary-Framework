@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planetary Lab — перенос на сфере</title>
+<link rel="stylesheet" href="style.css">
+<main>
+  <section class="panel">
+    <p class="eyebrow">PLANETARY FRAMEWORK · LAB 0.1</p>
+    <h1>Перенос на сфере</h1>
+    <p>Первый численный эксперимент. Пассивная примесь движется в заданном зональном потоке. Это <strong>не модель погоды</strong>: давление, циклоны и теплообмен ещё не реализованы.</p>
+    <div class="controls">
+      <button id="play">Запустить</button><button id="step">Один шаг</button><button id="reset">Сброс</button>
+    </div>
+    <label>Шаг физического времени <select id="delta"><option value="300">5 минут</option><option value="900" selected>15 минут</option><option value="3600">1 час</option></select></label>
+    <label><input type="checkbox" id="grid" checked> Показать сетку</label>
+    <dl id="stats"></dl>
+    <p class="note">Перетащи глобус, чтобы повернуть. Колесо — масштаб.<br>Период заданного потока: 24 физических часа. Ускорение показа не меняет уравнения.</p>
+    <p class="note">Схема первого порядка сохраняет массу, но размывает пятно. Это численная диффузия, не физическое испарение.</p>
+    <p id="error" role="alert"></p>
+  </section>
+  <section class="viewport"><canvas id="globe" aria-label="Вращаемый глобус с полем примеси"></canvas><div class="legend">Поверхностная нагрузка примеси, кг/м² <span></span> 0 → 1</div></section>
+</main>
+<script src="app.js"></script>
+</html>

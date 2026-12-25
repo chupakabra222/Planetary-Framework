@@ -1,0 +1,17 @@
+# Allowlist: never publish game files or third-party mod copies.
+/*
+!/.gitignore
+!/AGENTS.md
+!/README.md
+!/Directory.Build.props
+!/Planetary.slnx
+!/docs/
+!/src/
+!/tests/
+!/scripts/
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/*.dll
+**/*.pdb
