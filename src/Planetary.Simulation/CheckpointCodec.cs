@@ -17,6 +17,9 @@ public static class CheckpointCodec
     }
 
     public static string Serialize(LayerCheckpoint checkpoint) => JsonSerializer.Serialize(checkpoint, Options);
+    public static string SerializeClimate(ClimateCheckpoint checkpoint) => JsonSerializer.Serialize(checkpoint, Options);
+    public static ClimateCheckpoint DeserializeClimate(string json) => JsonSerializer.Deserialize<ClimateCheckpoint>(json, Options)
+        ?? throw new ArgumentException("Missing climate checkpoint.");
     public static LayerCheckpoint Deserialize(string json) => JsonSerializer.Deserialize<LayerCheckpoint>(json, Options)
         ?? throw new ArgumentException("Missing checkpoint.");
     public static string EncodeDouble(double value)

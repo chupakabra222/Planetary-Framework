@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>Связанная тепловая модель планеты</title>
+<style>body{background:#121a26;color:#dce7f6;font:16px system-ui;margin:24px}main{display:grid;grid-template-columns:300px 1fr;gap:24px}label{display:block;margin:12px 0}input{width:100%}canvas{width:100%;image-rendering:pixelated;border:1px solid #567}button,select{padding:9px;margin:4px}pre{white-space:pre-wrap}.note{color:#ffce87}</style>
+<h1>Атмосфера · поверхность · вода · лёд</h1>
+<p class="note">Серая однослойная атмосфера, тепловой баланс и диффузионный перенос. Это климатический прототип без ветровой динамики, океанских течений, рельефа и циклонов.</p>
+<main><section id="controls">
+<label>Солнечный поток, Вт/м² <output id="solarValue"></output><input id="solar" type="range" min="0" max="2200" value="1361"></label>
+<label>ИК-излучательная способность атмосферы <output id="emissivityValue"></output><input id="emissivity" type="range" min="0" max="1" step="0.01" value="0.78"></label>
+<label>Начальная температура, K <output id="temperatureValue"></output><input id="temperature" type="range" min="230" max="310" value="280"></label>
+<label>Вода, кг/м² <output id="waterValue"></output><input id="water" type="range" min="0" max="500" value="100"></label>
+<p>Параметры применяются сбросом; изменение запасов не маскируется под физический процесс.</p>
+<button id="reset">Сброс с параметрами</button><button id="step">+ 6 часов</button><button id="play">Пуск</button>
+<select id="field"><option value="surfaceKelvin">Температура поверхности, K</option><option value="airKelvin">Температура воздуха, K</option><option value="vapour">Пар, кг/м²</option><option value="ice">Лёд, кг/м²</option><option value="liquid">Жидкая вода, кг/м²</option><option value="rain">Осадки за пакет, кг/м²</option></select>
+<pre id="stats"></pre></section><section><canvas id="map" width="960" height="480"></canvas><p id="scale"></p><p>Равноплощадная карта longitude / sin(latitude), не геометрия клеток RimWorld.</p></section></main>
+<script>
+const $=id=>document.getElementById(id);let running=false,busy=false,state;
+for(const id of ['solar','emissivity','temperature','water']){const update=()=>$(id+'Value').textContent=$(id).value;$(id).oninput=update;update()}
+async function refresh(){const r=await fetch('/api/climate/state');if(!r.ok)throw Error(await r.text());const data=await r.json();state=data.state;
+$('stats').textContent=`Время: ${(state.seconds/86400).toFixed(2)} суток\nОшибка воды: ${state.relativeWaterError.toExponential(3)}\nЭнергетический остаток: ${state.relativeEnergyResidual.toExponential(3)}\nРасчёт: ${state.lastStepMilliseconds.toFixed(2)} мс\nОчередь: ${data.pending}\nОшибка: ${data.error||'нет'}`;draw();if(data.error){running=false;$('play').textContent='Пуск'}return data.pending}
+function draw(){if(!state)return;const values=state[$('field').value],lo=Math.min(...values),hi=Math.max(...values),ctx=$('map').getContext('2d');for(let y=0;y<state.height;y++)for(let x=0;x<state.width;x++){const v=values[y*state.width+x],t=hi===lo ? .5 : (v-lo)/(hi-lo);ctx.fillStyle=`hsl(${240*(1-t)} 80% 52%)`;ctx.fillRect(x*960/state.width,(state.height-1-y)*480/state.height,960/state.width+1,480/state.height+1)}$('scale').textContent=`Синий: ${lo.toFixed(3)} — красный: ${hi.toFixed(3)}. Шкала по текущему полю.`}
+async function step(){if(busy)return;busy=true;try{const r=await fetch('/api/climate/step',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:21600})});if(!r.ok)throw Error(await r.text())}catch(e){$('stats').textContent=e.message;running=false}finally{busy=false}}
+$('step').onclick=step;$('field').onchange=draw;$('play').onclick=()=>{running=!running;$('play').textContent=running?'Пауза':'Пуск'};
+$('reset').onclick=async()=>{running=false;$('play').textContent='Пуск';const r=await fetch('/api/climate/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({solarFlux:+$('solar').value,atmosphericEmissivity:+$('emissivity').value,initialTemperature:+$('temperature').value,waterKgPerSquareMeter:+$('water').value})});if(!r.ok)$('stats').textContent=await r.text();else await refresh()};
+setInterval(async()=>{try{const pending=await refresh();if(running&&!pending)await step()}catch(e){$('stats').textContent=e.message;running=false}},500);refresh();
+</script></html>

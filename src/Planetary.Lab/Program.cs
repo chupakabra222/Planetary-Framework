@@ -7,6 +7,22 @@ var gate = new object();
 var experiment = new TransportExperiment(new SimulationSettings());
 var layer = new LayerExperiment(new LayerSettings());
 var worker = new SimulationWorker(new LayerExperiment(new LayerSettings()));
+var climate = new ClimateWorker(new ClimateSettings());
+app.MapGet("/api/climate/state", () => new { State = climate.Snapshot(), climate.Pending, Error = climate.Failure?.Message });
+app.MapPost("/api/climate/step", (StepRequest request) =>
+{
+    if (!double.IsFinite(request.Seconds) || request.Seconds <= 0 || request.Seconds > 86400)
+        return Results.BadRequest("Invalid physical time.");
+    lock (gate) return climate.TryAdvance(request.Seconds) ? Results.Accepted("/api/climate/state") : Results.Conflict("Retain time and retry; inspect solver error.");
+});
+app.MapPost("/api/climate/reset", async (ClimateSettings settings) =>
+{
+    try { settings.Validate(); } catch (ArgumentOutOfRangeException) { return Results.BadRequest("Invalid climate settings."); }
+    ClimateWorker old;
+    lock (gate) { old = climate; climate = new ClimateWorker(settings); }
+    await old.DisposeAsync();
+    return Results.Ok();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/api/state", () => { lock (gate) return experiment.Snapshot(); });
@@ -61,6 +77,7 @@ app.MapPost("/api/layer/restore", (LayerCheckpoint checkpoint) =>
     catch (ArgumentException) { return Results.BadRequest("Invalid checkpoint."); }
 });
 app.Lifetime.ApplicationStopped.Register(() => worker.DisposeAsync().AsTask().GetAwaiter().GetResult());
+app.Lifetime.ApplicationStopped.Register(() => climate.DisposeAsync().AsTask().GetAwaiter().GetResult());
 app.Run();
 
 public sealed record StepRequest(double Seconds);

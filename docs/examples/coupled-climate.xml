@@ -1,0 +1,3 @@
+<!-- Typed experimental climate settings. Not a RimWorld Def or an installed addon. -->
+<Climate solarFlux="1361" atmosphericEmissivity="0.78" initialTemperature="280"
+         waterKgPerSquareMeter="100" horizontalDiffusivity="100000" rotationHours="24" />

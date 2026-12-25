@@ -138,3 +138,74 @@ double equilibrium = Math.Pow(238 / Planetary.Atmosphere.SurfaceWaterColumn.Stef
 var equilibriumColumn = new Planetary.Atmosphere.SurfaceWaterColumn(equilibrium, 1, 0, 4e6);
 equilibriumColumn.Radiate(86400, 340, 1, .3);
 Check(Math.Abs(equilibriumColumn.TemperatureKelvin - equilibrium) < 1e-10, "Radiative equilibrium remains stationary");
+
+var coupled = new ClimateExperiment(new ClimateSettings(LongitudeCells: 24, LatitudeCells: 12));
+coupled.Advance(86400);
+var coupledState = coupled.Snapshot();
+Console.WriteLine($"Coupled energy residual {coupledState.RelativeEnergyResidual:E6}; water {coupledState.RelativeWaterError:E6}");
+Check(Math.Abs(coupledState.RelativeWaterError) < 1e-12 && Math.Abs(coupledState.RelativeEnergyResidual) < 1e-10,
+    "Coupled radiation and phase exchange conserve water and account for external energy");
+Check(coupledState.SurfaceKelvin.Max() - coupledState.SurfaceKelvin.Min() > .1 && coupledState.Vapour.Max() > 0,
+    "Solar geometry produces temperature gradients and evaporation");
+var coldClimate = new ClimateExperiment(new ClimateSettings(LongitudeCells: 24, LatitudeCells: 12, InitialTemperature: 265));
+var initialIce = coldClimate.Snapshot().Ice.Sum();
+for (int day = 0; day < 5; day++) coldClimate.Advance(86400);
+Check(coldClimate.Snapshot().Ice.Sum() <= initialIce && Math.Abs(coldClimate.Snapshot().RelativeWaterError) < 1e-12,
+    "Cold climate preserves water through ice and liquid phases");
+var darkClimate = new ClimateExperiment(new ClimateSettings(LongitudeCells: 24, LatitudeCells: 12, SolarFlux: 0));
+darkClimate.Advance(86400);
+Check(darkClimate.Snapshot().SurfaceKelvin.Average() < coupledState.SurfaceKelvin.Average(),
+    "Removing solar flux causes physical cooling");
+var climateSave = coupled.Checkpoint();
+var climateRestored = new ClimateExperiment(CheckpointCodec.DeserializeClimate(CheckpointCodec.SerializeClimate(climateSave)));
+coupled.Advance(21600); climateRestored.Advance(21600);
+Check(coupled.Checkpoint().SurfaceEnergy.SequenceEqual(climateRestored.Checkpoint().SurfaceEnergy) &&
+    coupled.Checkpoint().AirEnergy.SequenceEqual(climateRestored.Checkpoint().AirEnergy) &&
+    coupled.Checkpoint().Vapour.SequenceEqual(climateRestored.Checkpoint().Vapour) &&
+    coupled.Checkpoint().SurfaceWater.SequenceEqual(climateRestored.Checkpoint().SurfaceWater) &&
+    coupled.Checkpoint().Seconds == climateRestored.Checkpoint().Seconds,
+    "Coupled climate exact checkpoint resumes identical trajectory");
+Check(Planetary.Simulation.Processes.ClimateDefinition.Parse("<Climate solarFlux=\"0\" />").SolarFlux == 0,
+    "Climate XML controls typed physical parameter");
+bool badClimateXml = false;
+try { Planetary.Simulation.Processes.ClimateDefinition.Parse("<Climate cycloneProbability=\"1\" />"); }
+catch (FormatException) { badClimateXml = true; }
+Check(badClimateXml, "Climate XML rejects unknown fictitious event controls");
+var frozen = new Planetary.Atmosphere.CoupledClimate(new ClimateSettings(LongitudeCells:24,LatitudeCells:12,InitialTemperature:265));
+double iceBefore = frozen.Ice(0), waterTotal = frozen.TotalWater;
+frozen.SurfaceEnergy[0] += 3e8; // First warm the frozen surface to 273.15 K, then supply fusion heat.
+Check(frozen.Ice(0) < iceBefore && frozen.TotalWater == waterTotal,
+    "Added energy melts ice without creating or deleting water");
+var rainModel = new Planetary.Atmosphere.CoupledClimate(new ClimateSettings(LongitudeCells:24,LatitudeCells:12));
+rainModel.Vapour[0] = 50;
+rainModel.AirEnergy[0] += 50 * Planetary.Atmosphere.CoupledClimate.VaporizationHeat;
+double rainWater = rainModel.TotalWater, rainEnergy = rainModel.TotalEnergy;
+rainModel.Advance(60);
+Check(rainModel.Precipitation[0] > 0 && Math.Abs((rainModel.TotalWater-rainWater)/rainWater) < 1e-12 &&
+    Math.Abs((rainModel.TotalEnergy-rainEnergy-rainModel.ExternalEnergy)/rainEnergy) < 1e-10,
+    "Supersaturation causes precipitation with conserved water and latent energy");
+var coarseClimate = new Planetary.Atmosphere.CoupledClimate(new ClimateSettings(LongitudeCells:24,LatitudeCells:12));
+var fineClimate = new Planetary.Atmosphere.CoupledClimate(new ClimateSettings(LongitudeCells:24,LatitudeCells:12));
+var referenceClimate = new Planetary.Atmosphere.CoupledClimate(new ClimateSettings(LongitudeCells:24,LatitudeCells:12));
+coarseClimate.Advance(21600,60); fineClimate.Advance(21600,30); referenceClimate.Advance(21600,15);
+double TimeError(Planetary.Atmosphere.CoupledClimate m) => Enumerable.Range(0,m.Grid.Count)
+    .Select(i=> Math.Abs(m.SurfaceTemperature(i)-referenceClimate.SurfaceTemperature(i))).Average();
+Check(TimeError(fineClimate) < TimeError(coarseClimate), "Coupled temperature converges with time refinement");
+var climateWorkerTest = new ClimateWorker(new ClimateSettings(LongitudeCells:24,LatitudeCells:12));
+Check(climateWorkerTest.TryAdvance(3600), "Climate worker accepts physical time");
+await climateWorkerTest.DisposeAsync();
+var climateReference = new ClimateExperiment(new ClimateSettings(LongitudeCells:24,LatitudeCells:12)); climateReference.Advance(3600);
+Check(climateWorkerTest.Failure == null && climateWorkerTest.Snapshot().SurfaceKelvin.SequenceEqual(climateReference.Snapshot().SurfaceKelvin),
+    "Climate worker drains queue and matches synchronous model");
+Check(!climateWorkerTest.TryAdvance(1), "Stopped climate worker rejects time");
+double SphereDiffusionError(int width)
+{
+    var m = new Planetary.Atmosphere.CoupledClimate(new ClimateSettings(LongitudeCells:width,LatitudeCells:width/2,
+        SolarFlux:0, AtmosphericEmissivity:0,InitialTemperature:273.15,WaterKgPerSquareMeter:0,
+        BulkExchangeMetersPerSecond:0,SensibleExchangeWattsPerSquareMeterKelvin:0));
+    for (int i=0;i<m.Grid.Count;i++) m.AirEnergy[i] = m.Settings.AtmosphericHeatCapacity * 10 * Math.Sin(m.Grid.Center(i).Latitude);
+    m.Advance(86400);
+    double factor = Math.Exp(-2 * m.Settings.HorizontalDiffusivity * 86400 / Math.Pow(m.Grid.Settings.RadiusMeters,2));
+    return Enumerable.Range(0,m.Grid.Count).Select(i=>Math.Abs(m.AirTemperature(i)-273.15-10*factor*Math.Sin(m.Grid.Center(i).Latitude))).Average();
+}
+Check(SphereDiffusionError(48) < SphereDiffusionError(24), "Spherical diffusion converges on analytic latitude eigenmode");
