@@ -58,6 +58,15 @@ Check(refinedTime.Snapshot().Values.Zip(waveState.Values, (a,b) => Math.Abs(a-b)
     "Wave solution agrees with refined time step");
 
 Check(PhysicalClock.FromGameTicks(60000) == 86400, "Explicit game-day physical-time mapping");
+var diagnostic = new LayerExperiment(new LayerSettings());
+Check(CheckpointDiagnostics.ValidateRoundtrip(diagnostic.Checkpoint()).StartsWith("PASS"), "Fresh diagnostic checkpoint roundtrip");
+diagnostic.Advance(3600);
+Check(CheckpointDiagnostics.ValidateRoundtrip(diagnostic.Checkpoint()).StartsWith("PASS"), "Diagnostic hour checkpoint roundtrip");
+var diagnosticReload = new LayerExperiment(System.Text.Json.JsonSerializer.Deserialize<LayerCheckpoint>(
+    System.Text.Json.JsonSerializer.Serialize(diagnostic.Checkpoint()))!);
+Check(CheckpointDiagnostics.ValidateRoundtrip(diagnosticReload.Checkpoint()).StartsWith("PASS"), "Reloaded diagnostic checkpoint roundtrip");
+var invalidDiagnostic = diagnostic.Checkpoint(); invalidDiagnostic.State[0] = double.NaN;
+Check(CheckpointDiagnostics.ValidateRoundtrip(invalidDiagnostic).StartsWith("FAIL with exception"), "Diagnostic reports invalid checkpoint instead of PASS");
 var saved = rotating.Checkpoint();
 string checkpointJson = System.Text.Json.JsonSerializer.Serialize(saved);
 var loaded = new LayerExperiment(System.Text.Json.JsonSerializer.Deserialize<LayerCheckpoint>(checkpointJson)!);
@@ -88,6 +97,7 @@ await using (var worker = new SimulationWorker(new LayerExperiment(new LayerSett
     Check(worker.Snapshot().Values[0] != -999, "Worker snapshot isolated from caller");
     var reference = new LayerExperiment(new LayerSettings()); reference.Advance(900);
     Check(worker.Snapshot().Values.SequenceEqual(reference.Snapshot().Values), "Worker matches synchronous solver");
+    Check(CheckpointDiagnostics.ValidateRoundtrip(worker.Checkpoint()).StartsWith("PASS"), "Worker checkpoint roundtrip");
 }
 
 var waterColumn = new Planetary.Atmosphere.SurfaceWaterColumn(288, 100, 2, 4e6);

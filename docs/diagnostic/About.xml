@@ -1,11 +1,11 @@
 <ModMetaData>
-  <name>Planetary Framework — Diagnostic 0.3</name>
+  <name>Planetary Framework — Diagnostic 0.3.1</name>
   <author>Planetary Framework</author>
   <packageId>chupakabra222.planetaryframework.diagnostic</packageId>
   <supportedVersions><li>1.7</li></supportedVersions>
   <description>Experimental wave-solver diagnostic. Test saves only. No climate or biome changes. Developer actions: search PF: in debug actions.</description>
   <modDependencies>
-    <li><packageId>brrainz.harmony</packageId><displayName>Harmony</displayName></li>
+    <li><packageId>brrainz.harmony</packageId><displayName>Harmony</displayName><steamWorkshopUrl>https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077</steamWorkshopUrl></li>
     <li><packageId>Ludeon.RimWorld.Odyssey</packageId><displayName>Odyssey</displayName></li>
   </modDependencies>
   <loadAfter><li>brrainz.harmony</li><li>Ludeon.RimWorld.Odyssey</li></loadAfter>

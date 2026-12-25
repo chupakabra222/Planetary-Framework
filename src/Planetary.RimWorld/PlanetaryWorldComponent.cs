@@ -20,7 +20,7 @@ public sealed class PlanetaryWorldComponent(World world) : WorldComponent(world)
     {
         var s = worker?.Snapshot();
         return s == null ? "Planetary: worker inactive. Check diagnostic Def and initialization errors." :
-            $"Planetary Diagnostic 0.3\nPhysical seconds: {s.Seconds:F2}\nTarget seconds: {targetSeconds:F2}\n" +
+            $"Planetary Diagnostic 0.3.1\nPhysical seconds: {s.Seconds:F2}\nTarget seconds: {targetSeconds:F2}\n" +
             $"Lag: {Math.Max(0, targetSeconds - s.Seconds):F2} s\nPending: {worker!.PendingCommands}\n" +
             $"Paused: {diagnosticPaused}\nMass error: {s.RelativeMassError:E4}\nEnergy drift: {s.RelativeEnergyError:E4}\n" +
             $"Height range: {s.Minimum:F6} .. {s.Maximum:F6} m\nMax speed: {s.MaximumSpeed:F6} m/s\n" +
@@ -31,16 +31,7 @@ public sealed class PlanetaryWorldComponent(World world) : WorldComponent(world)
     public string ValidateCheckpoint()
     {
         if (worker == null) return "Planetary: worker inactive.";
-        try
-        {
-            var saved = worker.Checkpoint();
-            var restored = new LayerExperiment(JsonSerializer.Deserialize<LayerCheckpoint>(JsonSerializer.Serialize(saved))!);
-            var actual = restored.Checkpoint();
-            return saved.State.SequenceEqual(actual.State) && saved.Seconds == actual.Seconds ?
-                $"Planetary: checkpoint roundtrip PASS at {saved.Seconds:F2} s. This is not an actual Scribe/load test." :
-                "Planetary: checkpoint roundtrip FAIL.";
-        }
-        catch (Exception error) { return $"Planetary: checkpoint roundtrip failed: {error}"; }
+        return "Planetary: checkpoint roundtrip " + CheckpointDiagnostics.ValidateRoundtrip(worker.Checkpoint());
     }
 
     public override void FinalizeInit(bool fromLoad)
