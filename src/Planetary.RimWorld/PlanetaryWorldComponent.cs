@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Planetary.Core;
 using Planetary.Simulation;
 using RimWorld.Planet;
@@ -22,7 +21,7 @@ public sealed class PlanetaryWorldComponent(World world) : WorldComponent(world)
         if (diagnosticRun != null) { Log.Message("Planetary: diagnostic suite already running."); return; }
         if (worker == null) { Log.Error("Planetary: diagnostic suite unavailable: worker inactive."); return; }
         var saved = worker.Checkpoint();
-        diagnosticContext = "PLANETARY DIAGNOSTIC 0.3.2 — ONE COMMAND REPORT\n" +
+        diagnosticContext = "PLANETARY DIAGNOSTIC 0.3.3 — ONE COMMAND REPORT\n" +
             $"Game: {(global::RimWorld.VersionControl.CurrentVersionStringWithRev)}\n" +
             "Active mods: " + string.Join(", ", ModsConfig.ActiveModsInLoadOrder.Select(m => m.PackageId)) + "\n" +
             "LIVE STATE BEFORE:\n" + DiagnosticReport() + "\nCOPIED-STATE TESTS:\n";
@@ -34,7 +33,7 @@ public sealed class PlanetaryWorldComponent(World world) : WorldComponent(world)
     {
         var s = worker?.Snapshot();
         return s == null ? "Planetary: worker inactive. Check diagnostic Def and initialization errors." :
-            $"Planetary Diagnostic 0.3.2\nPhysical seconds: {s.Seconds:F2}\nTarget seconds: {targetSeconds:F2}\n" +
+            $"Planetary Diagnostic 0.3.3\nPhysical seconds: {s.Seconds:F2}\nTarget seconds: {targetSeconds:F2}\n" +
             $"Lag: {Math.Max(0, targetSeconds - s.Seconds):F2} s\nPending: {worker!.PendingCommands}\n" +
             $"Paused: {diagnosticPaused}\nMass error: {s.RelativeMassError:E4}\nEnergy drift: {s.RelativeEnergyError:E4}\n" +
             $"Height range: {s.Minimum:F6} .. {s.Maximum:F6} m\nMax speed: {s.MaximumSpeed:F6} m/s\n" +
@@ -51,6 +50,7 @@ public sealed class PlanetaryWorldComponent(World world) : WorldComponent(world)
     public override void FinalizeInit(bool fromLoad)
     {
         base.FinalizeInit(fromLoad);
+        if (failed) return;
         var definitions = DefDatabase<PlanetarySimulationDef>.AllDefsListForReading
             .Where(d => d.enableDiagnosticLayer).ToArray();
         if (definitions.Length == 0) return;
@@ -59,8 +59,7 @@ public sealed class PlanetaryWorldComponent(World world) : WorldComponent(world)
         try
         {
             var experiment = string.IsNullOrEmpty(checkpointJson) ? new LayerExperiment(definitions[0].Parameters()) :
-                new LayerExperiment(JsonSerializer.Deserialize<LayerCheckpoint>(checkpointJson) ??
-                    throw new ArgumentException("Missing checkpoint."));
+                new LayerExperiment(CheckpointCodec.Deserialize(checkpointJson));
             worker = new SimulationWorker(experiment);
             submittedSeconds = experiment.Snapshot().Seconds;
             targetSeconds = Math.Max(targetSeconds, submittedSeconds);
@@ -107,9 +106,22 @@ public sealed class PlanetaryWorldComponent(World world) : WorldComponent(world)
         // Saving reads a completed checkpoint without waiting for numerical work.
         // targetSeconds includes pending time, which is recalculated after loading.
         if (Scribe.mode == LoadSaveMode.Saving && worker != null)
-            checkpointJson = JsonSerializer.Serialize(worker.Checkpoint());
+            checkpointJson = CheckpointCodec.Serialize(worker.Checkpoint());
         Scribe_Values.Look(ref checkpointJson, "planetaryDiagnosticCheckpoint", "");
         Scribe_Values.Look(ref targetSeconds, "planetaryTargetPhysicalSeconds", 0.0);
+        // Scribe's decimal formatting may also be host-dependent. Keep the legacy field
+        // for old saves; new saves additionally carry an exact representation.
+        string exactTarget = Scribe.mode == LoadSaveMode.Saving ? CheckpointCodec.EncodeDouble(targetSeconds) : "";
+        Scribe_Values.Look(ref exactTarget, "planetaryTargetPhysicalSecondsExact", "");
+        if (Scribe.mode == LoadSaveMode.LoadingVars && !string.IsNullOrEmpty(exactTarget))
+        {
+            try
+            {
+                targetSeconds = CheckpointCodec.DecodeDouble(exactTarget);
+                if (targetSeconds < 0) throw new FormatException("Negative physical target.");
+            }
+            catch (Exception error) { failed = true; Log.Error($"Planetary: invalid saved physical target: {error}"); }
+        }
         Scribe_Values.Look(ref diagnosticPaused, "planetaryDiagnosticPaused", false);
     }
 

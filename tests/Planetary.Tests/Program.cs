@@ -58,6 +58,30 @@ Check(refinedTime.Snapshot().Values.Zip(waveState.Values, (a,b) => Math.Abs(a-b)
     "Wave solution agrees with refined time step");
 
 Check(PhysicalClock.FromGameTicks(60000) == 86400, "Explicit game-day physical-time mapping");
+var precisionCheckpoint = new LayerExperiment(new LayerSettings()).Checkpoint();
+foreach (double time in new[] { 361.43999999999954, 1441.4400000000344, 3961.4399999999996, 5041.440000000034 })
+{
+    var regression = precisionCheckpoint with { Seconds = time };
+    var decoded = CheckpointCodec.Deserialize(CheckpointCodec.Serialize(regression));
+    Check(BitConverter.DoubleToInt64Bits(decoded.Seconds) == BitConverter.DoubleToInt64Bits(time),
+        "Exact codec preserves reported fractional time " + time.ToString("R"));
+}
+var exactField = precisionCheckpoint with { Seconds = 361.43999999999954 };
+exactField.State[0] = Math.BitIncrement(exactField.State[0]);
+exactField.State[1] = double.Epsilon; exactField.State[2] = -double.Epsilon;
+exactField.State[3] = -0.0;
+var decodedField = CheckpointCodec.Deserialize(CheckpointCodec.Serialize(exactField));
+Check(exactField.State.Select(BitConverter.DoubleToInt64Bits).SequenceEqual(decodedField.State.Select(BitConverter.DoubleToInt64Bits)) &&
+    exactField.Parameters == decodedField.Parameters && exactField.InitialEnergy == decodedField.InitialEnergy &&
+    exactField.InitialVolume == decodedField.InitialVolume, "Exact codec preserves fields including subnormals and negative zero");
+Check(CheckpointCodec.Deserialize(System.Text.Json.JsonSerializer.Serialize(precisionCheckpoint)).State.SequenceEqual(precisionCheckpoint.State),
+    "Exact codec accepts legacy numeric checkpoint JSON");
+Check(BitConverter.DoubleToInt64Bits(CheckpointCodec.DecodeDouble(CheckpointCodec.EncodeDouble(361.43999999999954))) ==
+    BitConverter.DoubleToInt64Bits(361.43999999999954), "Exact saved target time roundtrip");
+bool invalidBits = false;
+try { CheckpointCodec.DecodeDouble("f64:7FF0000000000000"); } catch (FormatException) { invalidBits = true; }
+Check(invalidBits, "Exact codec rejects encoded infinity");
+Check((await DiagnosticSuite.RunAsync(exactField)).Contains("RESULT: PASS; failures=0"), "One-command suite on reported fractional checkpoint");
 var diagnostic = new LayerExperiment(new LayerSettings());
 Check((await DiagnosticSuite.RunAsync(diagnostic.Checkpoint())).Contains("RESULT: PASS; failures=0"), "One-command suite on fresh checkpoint");
 Check(CheckpointDiagnostics.ValidateRoundtrip(diagnostic.Checkpoint()).StartsWith("PASS"), "Fresh diagnostic checkpoint roundtrip");
@@ -70,8 +94,8 @@ Check(CheckpointDiagnostics.ValidateRoundtrip(diagnosticReload.Checkpoint()).Sta
 var invalidDiagnostic = diagnostic.Checkpoint(); invalidDiagnostic.State[0] = double.NaN;
 Check(CheckpointDiagnostics.ValidateRoundtrip(invalidDiagnostic).StartsWith("FAIL with exception"), "Diagnostic reports invalid checkpoint instead of PASS");
 var saved = rotating.Checkpoint();
-string checkpointJson = System.Text.Json.JsonSerializer.Serialize(saved);
-var loaded = new LayerExperiment(System.Text.Json.JsonSerializer.Deserialize<LayerCheckpoint>(checkpointJson)!);
+string checkpointJson = CheckpointCodec.Serialize(saved);
+var loaded = new LayerExperiment(CheckpointCodec.Deserialize(checkpointJson));
 rotating.Advance(900); loaded.Advance(900);
 Check(rotating.Snapshot().Values.SequenceEqual(loaded.Snapshot().Values), "Checkpoint resumes identical numerical trajectory");
 saved.State[0] = double.NaN;

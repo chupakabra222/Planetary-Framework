@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 
 namespace Planetary.Simulation;
 
@@ -9,8 +8,7 @@ public static class CheckpointDiagnostics
     {
         try
         {
-            var decoded = JsonSerializer.Deserialize<LayerCheckpoint>(JsonSerializer.Serialize(saved))
-                ?? throw new ArgumentException("JSON returned null checkpoint.");
+            var decoded = CheckpointCodec.Deserialize(CheckpointCodec.Serialize(saved));
             string? difference = Compare(saved, decoded);
             if (difference != null) return $"FAIL at JSON stage: {difference}";
             var restored = new LayerExperiment(decoded).Checkpoint();

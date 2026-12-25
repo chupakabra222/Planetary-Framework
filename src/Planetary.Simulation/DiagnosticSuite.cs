@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 
 namespace Planetary.Simulation;
 
@@ -31,10 +30,12 @@ public static class DiagnosticSuite
             var saved = reference.Checkpoint();
             roundtrip = CheckpointDiagnostics.ValidateRoundtrip(saved);
             Check(roundtrip.StartsWith("PASS"), "After one hour: " + roundtrip);
-            var restored = new LayerExperiment(JsonSerializer.Deserialize<LayerCheckpoint>(JsonSerializer.Serialize(saved))!);
+            var restored = new LayerExperiment(CheckpointCodec.Deserialize(CheckpointCodec.Serialize(saved)));
             reference.Advance(900); restored.Advance(900);
-            Check(reference.Checkpoint().State.SequenceEqual(restored.Checkpoint().State) &&
-                reference.Checkpoint().Seconds == restored.Checkpoint().Seconds, "Restored continuation matches all solver state values exactly");
+            Check(reference.Checkpoint().State.SequenceEqual(restored.Checkpoint().State),
+                "Restored continuation matches all solver field values exactly");
+            Check(reference.Checkpoint().Seconds == restored.Checkpoint().Seconds,
+                "Restored continuation matches physical time exactly");
             await using (var worker = new SimulationWorker(new LayerExperiment(checkpoint), 1))
             {
                 bool accepted = worker.TryAdvance(3600, out var completion);
