@@ -209,3 +209,43 @@ double SphereDiffusionError(int width)
     return Enumerable.Range(0,m.Grid.Count).Select(i=>Math.Abs(m.AirTemperature(i)-273.15-10*factor*Math.Sin(m.Grid.Center(i).Latitude))).Average();
 }
 Check(SphereDiffusionError(48) < SphereDiffusionError(24), "Spherical diffusion converges on analytic latitude eigenmode");
+
+var uniformGas=CompressibleGas.FromPrimitive(1.2,20,-5,100000);
+Check(CompressibleGas.Rusanov(uniformGas,uniformGas,1,0)==CompressibleGas.Flux(uniformGas,1,0),
+    "Nonlinear Euler numerical flux is consistent");
+var gasLeft=CompressibleGas.FromPrimitive(1,0,0,1);
+var gasRight=CompressibleGas.FromPrimitive(.125,0,0,.1);
+var forwardFlux=CompressibleGas.Rusanov(gasLeft,gasRight,1,0);
+var reverseFlux=CompressibleGas.Rusanov(gasRight,gasLeft,-1,0);
+Check((forwardFlux+reverseFlux)==default(GasState),"Euler face flux reverses exactly with orientation");
+var uniformEuler=new CartesianGasBenchmark(16,8,1000,1000,(_,_)=>uniformGas);
+uniformEuler.Advance(100);
+Check(uniformEuler.State.All(s=>Math.Abs(s.Density/uniformGas.Density-1)<1e-13 &&
+    Math.Abs(s.MomentumX/uniformGas.MomentumX-1)<1e-13 && Math.Abs(s.MomentumY/uniformGas.MomentumY-1)<1e-13 &&
+    Math.Abs(s.Energy/uniformGas.Energy-1)<1e-13),"Nonlinear Euler preserves uniform moving gas within roundoff");
+var shock=new CartesianGasBenchmark(128,4,1.0/128,1,(x,_)=>x<64?gasLeft:gasRight);
+var gasIntegral=shock.Integral();shock.Advance(.08);var afterGas=shock.Integral();
+Check(Math.Abs(afterGas.Density-gasIntegral.Density)<1e-12 && Math.Abs(afterGas.MomentumX-gasIntegral.MomentumX)<1e-12 &&
+    Math.Abs(afterGas.MomentumY-gasIntegral.MomentumY)<1e-12 && Math.Abs(afterGas.Energy-gasIntegral.Energy)<1e-12,
+    "Nonlinear shock evolution conserves mass momentum and total energy");
+Check(shock.State.All(s=>s.Density>0 && CompressibleGas.Pressure(s)>0) && shock.State.Any(s=>Math.Abs(s.MomentumX)>.01),
+    "Pressure discontinuity generates flow without event spawning or negative gas states");
+double ContactError(int width)
+{
+    var m=new CartesianGasBenchmark(width,4,1.0/width,1,(x,_)=>CompressibleGas.FromPrimitive(1+.2*Math.Sin(2*Math.PI*(x+.5)/width),.5,0,1));
+    m.Advance(.2);
+    return m.State.Select((s,i)=>Math.Abs(s.Density-(1+.2*Math.Sin(2*Math.PI*((i%width+.5)/width-.1))))).Average();
+}
+Check(ContactError(128)<ContactError(64) && ContactError(64)<ContactError(32),"Euler advected contact converges with grid refinement");
+var sodContact=ExactShockTube.Sample(0);
+Check(Math.Abs(sodContact.Pressure-.303130178)<1e-8 && Math.Abs(sodContact.Velocity-.92745262)<1e-8,
+    "Exact Sod reference reproduces published star pressure and velocity");
+double ShockError(int width)
+{
+    var m=new CartesianGasBenchmark(width,4,1.0/width,1,(x,_)=>x<width/2?gasLeft:gasRight);m.Advance(.08);
+    // Central discontinuity only: periodic image waves cannot reach this sampling interval.
+    return Enumerable.Range(width/4,width/2).Select(x=>Math.Abs(m.State[x].Density-
+        ExactShockTube.Sample(((x+.5)/width-.5)/.08).Density)).Average();
+}
+Check(ShockError(256)<ShockError(128) && ShockError(128)<ShockError(64),
+    "Nonlinear gas converges to exact Sod shock rarefaction and contact solution");
