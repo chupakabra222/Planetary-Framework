@@ -7,6 +7,9 @@ public static class DiagnosticActions
 {
     private static PlanetaryWorldComponent? Component => Find.World?.GetComponent<PlanetaryWorldComponent>();
 
+    [DebugAction("Planetary", "PF: Open in-game climate lab", allowedGameStates = AllowedGameStates.Playing)]
+    private static void OpenClimateLab() => Find.WindowStack.Add(new ClimateLabWindow());
+
     [DebugAction("Planetary", "PF: Run ALL tests and copy report", allowedGameStates = AllowedGameStates.Playing)]
     private static void RunAll()
     {

@@ -12,6 +12,6 @@ $assemblies = 'Planetary.Core','Planetary.Numerics','Planetary.Atmosphere','Plan
 foreach ($name in $assemblies) {
     Copy-Item "$root/src/Planetary.RimWorld/bin/Release/net10.0/$name.dll" "$mod/1.7/Assemblies/$name.dll"
 }
-$zip = Join-Path $OutputDirectory 'PlanetaryFrameworkDiagnostic-0.3.3.zip'
+$zip = Join-Path $OutputDirectory 'PlanetaryFrameworkDiagnostic-0.4.zip'
 Compress-Archive -Path $mod -DestinationPath $zip -Force
 Write-Output "Diagnostic package: $zip"

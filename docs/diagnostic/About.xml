@@ -1,9 +1,9 @@
 <ModMetaData>
-  <name>Planetary Framework — Diagnostic 0.3.3</name>
+  <name>Planetary Framework — Diagnostic 0.4 — Climate Lab</name>
   <author>Planetary Framework</author>
   <packageId>chupakabra222.planetaryframework.diagnostic</packageId>
   <supportedVersions><li>1.7</li></supportedVersions>
-  <description>Experimental wave-solver diagnostic. Test saves only. No climate or biome changes. Developer actions: search PF: in debug actions.</description>
+  <description>Independent in-game climate lab and wave diagnostics. Developer action: PF: Open in-game climate lab. Test saves only. Does not change live world climate or biomes. Wind and magnetosphere not implemented.</description>
   <modDependencies>
     <li><packageId>brrainz.harmony</packageId><displayName>Harmony</displayName><steamWorkshopUrl>https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077</steamWorkshopUrl></li>
     <li><packageId>Ludeon.RimWorld.Odyssey</packageId><displayName>Odyssey</displayName></li>
